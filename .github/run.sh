@@ -8,4 +8,5 @@ for _ in $(seq 600); do
 done
 kill $pid 2> /dev/null
 cat run.log
-grep "version=4.2.0 buildNumber=69" run.log
+version=$(sed -n 's/^version: *\([^[:space:]]*\).*/\1/p' pubspec.yaml)
+grep -F "version=${version%+*} buildNumber=${version#*+}" run.log
