@@ -1,0 +1,11 @@
+name: package_info_plus_test
+publish_to: none
+version: 4.2.0+69
+
+environment:
+  sdk: ^3.15.0-0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  package_info_plus: ^10.2.2

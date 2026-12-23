@@ -1,0 +1,64 @@
+name: Run
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  run:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-latest }
+          - { name: Linux, os: ubuntu-latest }
+          - { name: macOS, os: macos-latest }
+          - { name: Android, os: ubuntu-latest }
+          - { name: iOS, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: master
+      - run: flutter pub get
+      - name: Run (Windows)
+        if: matrix.name == 'Windows'
+        run: bash .github/run.sh --release -d windows
+      - name: Run (Linux)
+        if: matrix.name == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev xvfb
+          xvfb-run bash .github/run.sh --release -d linux
+      - name: Run (macOS)
+        if: matrix.name == 'macOS'
+        run: bash .github/run.sh --release -d macos
+      - uses: actions/setup-java@v4
+        if: matrix.name == 'Android'
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Enable KVM
+        if: matrix.name == 'Android'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run (Android)
+        if: matrix.name == 'Android'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          script: bash .github/run.sh --release -d emulator-5554
+      - name: Run (iOS)
+        if: matrix.name == 'iOS'
+        run: |
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl bootstatus "$id" -b
+          bash .github/run.sh -d "$id"
